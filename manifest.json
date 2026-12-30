@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.operit.freepi",
+  "version": "0.1.0",
+  "api_version": "2.0.1",
+  "author": "operit",
+  "main": "dist/main.js",
+  "display_name": {
+    "zh": "FreePi 免费模型",
+    "en": "FreePi Free Models"
+  },
+  "description": {
+    "zh": "接入 FreePi（api.freepi.ai）的广告支持免费模型：聊天输入框上方常驻一条 FreePi 广告条（服务端只在它真的在屏时才回答），在广告条里用 GitHub 登录即可对话。",
+    "en": "FreePi (api.freepi.ai) ad-supported free models in Operit: a FreePi ad bar lives above the chat composer (the server answers only while it is on screen); sign in with GitHub inside the bar."
+  },
+  "logo": "package_logo",
+  "enabled_by_default": false,
+  "resources": [
+    {
+      "key": "package_logo",
+      "path": "resources/logo.svg",
+      "mime": "image/svg+xml"
+    }
+  ],
+  "subpackages": []
+}
