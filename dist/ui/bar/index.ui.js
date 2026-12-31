@@ -215,7 +215,7 @@ function describeForce() {
             : "当前关闭：只有广告条真的在屏才上报心跳（官方行为）。";
     }
     if (!status.hasSession)
-        return "已打开，但还没有会话：请点下面的「用 GitHub 登录」。";
+        return "已打开，但还没有会话：请点下面的「用 GitHub 登录」，阅读条款并勾选同意后再开始登录。";
     if (status.lastAt <= 0)
         return "已打开，等待第一次上报…";
     const time = new Date(status.lastAt).toLocaleTimeString();
@@ -230,7 +230,10 @@ function StatusScreen(ctx) {
     const [forceOn, setForceOn] = ctx.useState("fp_status_force", false);
     const [forceText, setForceText] = ctx.useState("fp_status_force_text", describeForce());
     const [loginPending, setLoginPending] = ctx.useState("fp_status_login_pending", (0, force_js_1.loginInfo)().pending);
-    const textRef = ctx.useRef("fp_status_text_ref", { text: "", login: false });
+    const [loginBusy, setLoginBusy] = ctx.useState("fp_status_login_busy", (0, force_js_1.loginInfo)().busy);
+    const [consentOpen, setConsentOpen] = ctx.useState("fp_status_consent_open", false);
+    const [consentChecked, setConsentChecked] = ctx.useState("fp_status_consent_checked", false);
+    const textRef = ctx.useRef("fp_status_text_ref", { text: "", login: false, busy: false });
     ctx.useEffect("fp_status_load", () => {
         void (async () => {
             try {
@@ -254,6 +257,11 @@ function StatusScreen(ctx) {
             if (pending !== textRef.current.login) {
                 textRef.current.login = pending;
                 setLoginPending(pending);
+            }
+            const busy = (0, force_js_1.loginInfo)().busy;
+            if (busy !== textRef.current.busy) {
+                textRef.current.busy = busy;
+                setLoginBusy(busy);
             }
         };
         refresh();
@@ -287,11 +295,32 @@ function StatusScreen(ctx) {
     }));
     children.push(UI.Text({ text: forceText, style: "bodySmall" }));
     children.push(UI.Row({ horizontalArrangement: "start", verticalAlignment: "center", spacing: 8 }, [
-        UI.Button({ compact: true, onClick: () => { void (0, force_js_1.beginLogin)(); } }, [UI.Text({ text: "用 GitHub 登录", style: "labelLarge" })]),
+        UI.Button({ compact: true, onClick: () => { setConsentOpen(true); setConsentChecked(false); } }, [UI.Text({ text: "用 GitHub 登录", style: "labelLarge" })]),
         loginPending
             ? UI.TextButton({ onClick: () => (0, force_js_1.cancelLogin)() }, [UI.Text({ text: "取消", style: "labelLarge" })])
             : UI.Box({ height: 0 }),
     ]));
+    if (consentOpen) {
+        children.push(UI.Text({
+            text: "开始登录前请先阅读并确认：本插件的「强制心跳」会把广告条的可见性上报改成由插件自己发送，这等于向 FreePi 谎报广告条可见。FreePi 服务条款（ https://freepi.ai/terms ）禁止绕过广告与用量控制（§2、§7），可能被降额或封号；免费额度下你的会话内容会被 FreePi 保存并用于训练/数据授权（隐私 / 数据授权条款同在该页面）。点下面的「同意并开始登录」后，插件会以你的名义向 FreePi 提交一条同意记录（POST /auth/consent，consent_version=dsh-1），并显示一个 GitHub 设备码让你在浏览器里完成授权。",
+            style: "bodySmall",
+        }));
+        children.push(UI.Row({ horizontalArrangement: "start", verticalAlignment: "center", spacing: 8 }, [
+            UI.Checkbox({
+                checked: consentChecked,
+                onCheckedChange: (next) => { setConsentChecked(next === true); },
+            }),
+            UI.Text({ text: "我已阅读并同意上述 FreePi 服务条款与隐私说明", style: "bodySmall" }),
+        ]));
+        children.push(UI.Row({ horizontalArrangement: "start", verticalAlignment: "center", spacing: 8 }, [
+            UI.Button({
+                compact: true,
+                enabled: consentChecked && !loginBusy,
+                onClick: () => { void (0, force_js_1.beginLogin)(); },
+            }, [UI.Text({ text: loginBusy ? "正在提交…" : "同意并开始登录", style: "labelLarge" })]),
+            UI.TextButton({ onClick: () => { setConsentOpen(false); setConsentChecked(false); } }, [UI.Text({ text: "先不登录", style: "labelLarge" })]),
+        ]));
+    }
     children.push(UI.Text({
         text: "开关默认关闭。打开后由插件自己每 3 秒上报一次「广告条可见」的心跳（会话来自上面这个 GitHub 登录），此时广告条不再显示，这样它的可见性上报不会把租约打掉。注意这等于对服务端谎报广告条可见，违反 FreePi 条款 §2/§7，被发现可能降额或封号，请自己权衡。",
         style: "bodySmall",

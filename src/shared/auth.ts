@@ -3,7 +3,7 @@
  *
  * 流程（与官方 frame 页面一致，已用 freepi_probe.py 验证过）：
  *   POST /auth/github/device {poll_secret:true} -> session_id / user_code / poll_secret
- *   POST /auth/consent {session_id, consent_version:"dsh-1"}
+ *   POST /auth/consent {session_id, consent_version:"dsh-1"}   ← 只在用户看过条款并明确同意后才发（见 force.beginLogin）
  *   轮询 POST /auth/token {session_id, poll_secret} -> 用户确认后返回 {token}
  */
 
@@ -32,6 +32,13 @@ export interface DeviceLoginPoll {
     message?: string;
 }
 
+/** 提交 FreePi 的同意记录（`/auth/consent`）。只能在用户看过条款并明确同意之后调用。 */
+export async function submitConsent(login: DeviceLogin, gateway: string = DEFAULT_GATEWAY): Promise<{ ok: boolean; error?: string }> {
+    const result = await callFreePi({ gateway, path: "/auth/consent", method: "POST", body: { session_id: login.sessionId, consent_version: "dsh-1" } });
+    if (result.status >= 200 && result.status < 300) return { ok: true };
+    return { ok: false, error: result.error || textOf(asObject(asObject(result.json).error).message) || `HTTP ${result.status}` };
+}
+
 export async function startDeviceLogin(gateway: string = DEFAULT_GATEWAY): Promise<DeviceLoginStart> {
     const start = await callFreePi({ gateway, path: "/auth/github/device", method: "POST", body: { poll_secret: true } });
     const json = asObject(start.json);
@@ -39,7 +46,6 @@ export async function startDeviceLogin(gateway: string = DEFAULT_GATEWAY): Promi
     if (start.status < 200 || start.status >= 300 || !sessionId) {
         return { ok: false, error: start.error || textOf(asObject(json.error).message) || `HTTP ${start.status}` };
     }
-    await callFreePi({ gateway, path: "/auth/consent", method: "POST", body: { session_id: sessionId, consent_version: "dsh-1" } });
     return {
         ok: true,
         login: {

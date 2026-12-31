@@ -11,6 +11,7 @@ let beats = [];
 let beatStatus = 200;
 let beatBody = { good: true, reason: null, present: true, need_attention: false };
 let tokenHits = 0;
+let consentHits = 0;
 
 const prefs = {};
 globalThis.Tools = {
@@ -94,7 +95,7 @@ async function main() {
                 json(200, { session_id: "sess-1", user_code: "ABCD-1234", verification_uri: "https://github.com/login/device", verification_uri_complete: "https://github.com/login/device?user_code=ABCD-1234", interval: 2, expires_in: 900, poll_secret: "poll-secret" });
                 return;
             }
-            if (req.url === "/auth/consent") { json(200, { ok: true }); return; }
+            if (req.url === "/auth/consent") { consentHits += 1; json(200, { ok: true }); return; }
             if (req.url === "/auth/token") {
                 tokenHits += 1;
                 if (tokenHits < 2) { json(400, { code: "authorization_pending" }); return; }
@@ -130,7 +131,14 @@ async function main() {
     console.log("无会话不上报 ok");
 
     // 设备码登录：第一次 poll 是 pending，第二次拿到会话
+    const auth = require(path.join(__dirname, "..", "dist", "shared", "auth.js"));
+    const started = await auth.startDeviceLogin();
+    if (!started.ok) throw new Error("startDeviceLogin: " + JSON.stringify(started));
+    if (consentHits !== 0) throw new Error("startDeviceLogin 不应自动提交同意: consentHits=" + consentHits);
+    console.log("未同意前不提交 consent ok");
     await force.beginLogin();
+    if (consentHits !== 1) throw new Error("同意后应只提交一次 consent: consentHits=" + consentHits);
+    console.log("同意后提交一次 consent ok");
     let login = force.loginInfo();
     if (!login.pending || login.code !== "ABCD-1234") throw new Error("设备码信息: " + JSON.stringify(login));
     console.log("设备码 ok:", login.url);

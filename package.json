@@ -1,6 +1,6 @@
 {
   "name": "operit2-freepi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Operit2 ToolPkg registering FreePi (ad-supported free models) as an AI provider, with an in-chat ad bar.",
   "license": "MIT",

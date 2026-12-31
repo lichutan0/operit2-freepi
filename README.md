@@ -26,11 +26,12 @@ FreePi 是「看广告换免费模型」的服务：它的模型可以白用，�
 
 侧边栏 FreePi 状态页里的 `Switch` + 一个「用 GitHub 登录」按钮。**默认关闭**，打开后的行为：
 
-- 插件自己做一遍 GitHub 设备码登录（`/auth/github/device` → `/auth/consent` → 轮询 `/auth/token`），拿到 session 存进插件数据（与广告条里那份登录互相独立，账号相同即可）；
+- 点「用 GitHub 登录」不会立刻发任何同意请求：界面先展开 FreePi 服务条款/隐私说明（含本开关会绕过广告可见性检查的后果），用户勾选「我已阅读并同意」后，「同意并开始登录」按钮才可用；
+- 点它之后插件才做一遍 GitHub 设备码登录（`/auth/github/device` → 用户明确同意后 `POST /auth/consent {consent_version:"dsh-1"}` → 轮询 `/auth/token`），拿到 session 存进插件数据（与广告条里那份登录互相独立，账号相同即可）；
 - 插件自己每 3 秒向 `/dsh/frame/beat` 上报一次 `visible:true` 的 good beat；
 - 广告条 WebView 不再渲染 —— 它自己的 beat 报 `visible:false`，实测 1–3 秒就把租约打掉；而宿主不给 iframe 子资源调 `onInterceptRequest`，没法只拦它的上报，所以开关打开时干脆不画广告条。
 
-**代价说清楚**：这等于向服务端谎报「广告条可见」，属于 FreePi 条款 §2/§7 禁止的绕过广告/用量控制行为，被发现可能降额或封号。开关默认关着，打开与否由你自己决定。会话过期（约 90 天）后心跳会收到 401，插件会清掉会话并在状态页提示，点一次「用 GitHub 登录」即可重新拿到。
+**代价说清楚**：这等于向服务端谎报「广告条可见」，属于 FreePi 条款 §2/§7 禁止的绕过广告/用量控制行为，被发现可能降额或封号。开关默认关着，打开与否由你自己决定。会话过期（约 90 天）后心跳会收到 401，插件会清掉会话并在状态页提示，重新点「用 GitHub 登录」并再次勾选同意即可。
 
 ## 已知限制 / 注意
 
@@ -71,7 +72,7 @@ src/ui/bar/index.ui.ts         广告条 WebView（包装页 + iframe + 会话�
 
 | 项 | 值 |
 |---|---|
-| 网关 | `https://api.freepi.ai`（可在提供商配置 `x-freepi-gateway` 自定义头覆盖） |
+| 网关 | 默认 `https://api.freepi.ai`。**模型请求**的网关由提供商配置里的「接口地址 / API Endpoint」决定（插件会去掉末尾的 `/v1`）；**广告条和 GitHub 登录/同意始终访问 FreePi 的 `https://api.freepi.ai`**，不受接口地址影响 |
 | 客户端头 | `x-freepi-client: dsh`、`x-freepi-client-version: 0.1.0-beta.3`（换别的会被判「不是官方客户端」） |
 | 模型请求凭据 | 安装密钥 `fpi_<64 hex>`（Bearer），插件自动生成并保存，无需用户填写 |
 | 广告条心跳 | `POST /dsh/frame/beat`，用**登录后的 session**（frame 页面自己存在 WebView localStorage） |

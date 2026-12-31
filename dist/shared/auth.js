@@ -4,14 +4,22 @@
  *
  * 流程（与官方 frame 页面一致，已用 freepi_probe.py 验证过）：
  *   POST /auth/github/device {poll_secret:true} -> session_id / user_code / poll_secret
- *   POST /auth/consent {session_id, consent_version:"dsh-1"}
+ *   POST /auth/consent {session_id, consent_version:"dsh-1"}   ← 只在用户看过条款并明确同意后才发（见 force.beginLogin）
  *   轮询 POST /auth/token {session_id, poll_secret} -> 用户确认后返回 {token}
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.submitConsent = submitConsent;
 exports.startDeviceLogin = startDeviceLogin;
 exports.pollDeviceLogin = pollDeviceLogin;
 const constants_js_1 = require("./constants.js");
 const freepi_js_1 = require("./freepi.js");
+/** 提交 FreePi 的同意记录（`/auth/consent`）。只能在用户看过条款并明确同意之后调用。 */
+async function submitConsent(login, gateway = constants_js_1.DEFAULT_GATEWAY) {
+    const result = await (0, freepi_js_1.callFreePi)({ gateway, path: "/auth/consent", method: "POST", body: { session_id: login.sessionId, consent_version: "dsh-1" } });
+    if (result.status >= 200 && result.status < 300)
+        return { ok: true };
+    return { ok: false, error: result.error || (0, freepi_js_1.textOf)((0, freepi_js_1.asObject)((0, freepi_js_1.asObject)(result.json).error).message) || `HTTP ${result.status}` };
+}
 async function startDeviceLogin(gateway = constants_js_1.DEFAULT_GATEWAY) {
     const start = await (0, freepi_js_1.callFreePi)({ gateway, path: "/auth/github/device", method: "POST", body: { poll_secret: true } });
     const json = (0, freepi_js_1.asObject)(start.json);
@@ -19,7 +27,6 @@ async function startDeviceLogin(gateway = constants_js_1.DEFAULT_GATEWAY) {
     if (start.status < 200 || start.status >= 300 || !sessionId) {
         return { ok: false, error: start.error || (0, freepi_js_1.textOf)((0, freepi_js_1.asObject)(json.error).message) || `HTTP ${start.status}` };
     }
-    await (0, freepi_js_1.callFreePi)({ gateway, path: "/auth/consent", method: "POST", body: { session_id: sessionId, consent_version: "dsh-1" } });
     return {
         ok: true,
         login: {

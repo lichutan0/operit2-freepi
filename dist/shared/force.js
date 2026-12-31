@@ -244,7 +244,11 @@ async function pollLoginOnce() {
     }
     emit();
 }
-/** 状态页里点「用 GitHub 登录」：拿设备码，然后自动轮询直到用户确认。 */
+/**
+ * 状态页里用户看过条款并勾选同意之后，点「同意并开始登录」：
+ * 先拿设备码，再提交同意记录（`/auth/consent`），然后自动轮询直到用户在 GitHub 确认。
+ * 注意：调用方必须已经取得用户对条款的明确同意（界面上的勾选框），这里不再自动替用户同意。
+ */
 async function beginLogin() {
     const s = state();
     cancelLogin();
@@ -252,9 +256,16 @@ async function beginLogin() {
     emit();
     try {
         const started = await (0, auth_js_1.startDeviceLogin)(constants_js_1.DEFAULT_GATEWAY);
-        s.loginBusy = false;
         if (!started.ok || !started.login) {
+            s.loginBusy = false;
             s.loginError = started.error || "获取设备码失败";
+            emit();
+            return;
+        }
+        const consent = await (0, auth_js_1.submitConsent)(started.login, constants_js_1.DEFAULT_GATEWAY);
+        s.loginBusy = false;
+        if (!consent.ok) {
+            s.loginError = `提交条款同意失败：${consent.error || "未知错误"}`;
             emit();
             return;
         }

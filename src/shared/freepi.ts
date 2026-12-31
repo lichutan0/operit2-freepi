@@ -7,7 +7,7 @@
  * 聊天请求只有在该安装最近的 beat 是 good（广告条真的在屏）时才被放行，约 15 秒失效。
  */
 
-import { CLIENT, CLIENT_VERSION, DEFAULT_GATEWAY, FRAME_PATH } from "./constants.js";
+import { CLIENT, CLIENT_VERSION, FRAME_PATH } from "./constants.js";
 import { httpRequest } from "./http.js";
 
 export type JsonObject = Record<string, unknown>;
@@ -27,12 +27,6 @@ export function asObject(value: unknown): JsonObject {
 
 export function textOf(value: unknown): string {
     return typeof value === "string" ? value : value === undefined || value === null ? "" : String(value);
-}
-
-export function gatewayOf(config: any): string {
-    const custom = asObject(config?.customHeaders);
-    const raw = textOf(custom["x-freepi-gateway"]).trim() || DEFAULT_GATEWAY;
-    return raw.replace(/\/+$/, "");
 }
 
 export function clientHeaders(configuredVersion?: string): Record<string, string> {

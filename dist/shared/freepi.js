@@ -10,7 +10,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.asObject = asObject;
 exports.textOf = textOf;
-exports.gatewayOf = gatewayOf;
 exports.clientHeaders = clientHeaders;
 exports.callFreePi = callFreePi;
 exports.fetchClientVersion = fetchClientVersion;
@@ -25,11 +24,6 @@ function asObject(value) {
 }
 function textOf(value) {
     return typeof value === "string" ? value : value === undefined || value === null ? "" : String(value);
-}
-function gatewayOf(config) {
-    const custom = asObject(config?.customHeaders);
-    const raw = textOf(custom["x-freepi-gateway"]).trim() || constants_js_1.DEFAULT_GATEWAY;
-    return raw.replace(/\/+$/, "");
 }
 function clientHeaders(configuredVersion) {
     return {
